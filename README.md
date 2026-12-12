@@ -12,6 +12,7 @@ The content (experience, projects, leadership, skills, awards, education and con
 | `style.css` | The Aqua look: pinstripes, gel buttons, window chrome, Dock, striped progress bars |
 | `script.js` | Menu-bar clock, section highlighting in the toolbar, and opening/closing project windows |
 | `img/` | Headshot and the APIG dashboard screenshot |
+| `Ramiro_Cavazos_Resume.pdf` | The résumé the site links to, with contact details limited to city and email |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |
 
 It's plain HTML, CSS and JavaScript, with no build step and no dependencies.
@@ -40,6 +41,6 @@ Then open http://localhost:8000.
 
 ## Publishing
 
-GitHub Pages can serve this repository straight from the `main` branch, root folder. The résumé links point to the PDF on www.ramirocavazos.com, so they work from either address.
+GitHub Pages can serve this repository straight from the `main` branch, root folder. The résumé buttons open the PDF in this repository.
 
 The live ramirocavazos.com domain is not connected to this repository. It still serves the current site.
