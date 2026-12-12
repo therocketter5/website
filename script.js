@@ -383,14 +383,14 @@
       });
       g.font = 'bold 10px "Lucida Grande",Helvetica,Arial,sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff';
       var dz = T[DRS_A]; g.fillText('DRS', dz[0] - 6, dz[1] + 30);
-      [['1', 104, 18], ['11', 625, 110], ['12', 212, 196], ['20', 76, 388]].forEach(function (l) {
+      [['1', 104, 16], ['11', 630, 64], ['12', 204, 180], ['20', 72, 390]].forEach(function (l) {
         g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(l[1], l[2], 8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillText(l[0], l[1], l[2] + 3.5);
       });
-      // grandstands by the stadium section and the start
+      // grandstands by the start and inside the stadium section
       g.fillStyle = 'rgba(255,255,255,.5)';
-      for (var k = 0; k < 4; k++) { g.fillRect(338, 236 + k * 5, 70, 3); g.fillRect(40, 220 + k * 22, 3 , 18); }
-      g.fillStyle = 'rgba(255,255,255,.9)'; g.font = 'bold 16px "Lucida Grande",Helvetica,Arial,sans-serif';
-      g.fillText('RAMIRO RACEWAY', 160, 278); g.font = '11px "Lucida Grande",Helvetica,Arial,sans-serif'; g.fillText('Texas Grand Prix Circuit', 160, 294);
+      for (var k = 0; k < 4; k++) { g.fillRect(40, 220 + k * 22, 3, 18); g.fillRect(150, 318 + k * 5, 60, 3); }
+      g.fillStyle = 'rgba(255,255,255,.9)'; g.font = 'bold 15px "Lucida Grande",Helvetica,Arial,sans-serif';
+      g.fillText('RAMIRO RACEWAY', 420, 230); g.font = '11px "Lucida Grande",Helvetica,Arial,sans-serif'; g.fillText('Texas Grand Prix Circuit', 420, 246);
       g = g0;
     })();
 
