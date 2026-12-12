@@ -12,7 +12,7 @@ The content (experience, projects, leadership, skills, awards, education and con
 | `style.css` | The Aqua look: pinstripes, gel buttons, window chrome, Dock, striped progress bars |
 | `script.js` | Menu-bar clock, section highlighting in the toolbar, and opening/closing project windows |
 | `img/` | Headshot and the APIG dashboard screenshot |
-| `Ramiro_Cavazos_Resume.pdf` | The résumé the site links to, with contact details limited to city and email |
+| `Ramiro_Cavazos_Resume.pdf` | The résumé the site links to, with contact details limited to email |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |
 
 It's plain HTML, CSS and JavaScript, with no build step and no dependencies.
@@ -28,6 +28,11 @@ It's plain HTML, CSS and JavaScript, with no build step and no dependencies.
 - **Project windows** at `#via`, `#apig` and `#vibra`. Close them with the red button, the Escape key or by clicking outside.
 - **Striped progress bars** on the Route Planner window comparing 4 hours with 5 minutes.
 - **Dock** at the bottom with Résumé, Email, LinkedIn, Tableau and GitHub, magnifying on hover.
+
+## Easter eggs
+
+- **Konami code:** type up, up, down, down, left, right, left, right, B, A. A short startup chord plays (made live with the Web Audio API) and the Dock icons spin. On a phone, swipe up, up, down, down, left, right, left, right, then tap twice.
+- **Spinning beach ball:** click the water drop in the menu bar 7 times quickly. A rainbow wait cursor spins, then an alert says "Ramiro is thinking…". Press OK, Enter or Escape to close it.
 
 No Apple logos or other trademarked artwork are used. Motion turns off for people who have reduced motion set on their device.
 
