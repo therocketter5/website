@@ -268,14 +268,21 @@ button.gel{font:inherit;cursor:pointer}
 .app-shade{align-items:center}
 .race{max-width:700px!important}
 .race-body{padding:14px!important}
-.race-hud{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.race-hud{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+.race-sectors{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:6px;margin-bottom:10px;font-size:12px}
+.race-sectors div{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 9px;border-radius:5px;background:#1b1f26;color:#9aa3ad}
+.race-sectors b{font-variant-numeric:tabular-nums;color:#e8edf2}
+.race-sectors b.purple{color:#c77dff}.race-sectors b.green{color:#4ce06b}.race-sectors b.yellow{color:#ffd23c}
+.race-sectors .drs{font-weight:bold;letter-spacing:.06em;color:#59606a;justify-content:center}
+.race-sectors .drs.ready{color:#e8edf2;box-shadow:inset 0 0 0 1px #4ce06b}
+.race-sectors .drs.open{background:#2fae4a;color:#fff}
 .race-hud .stat{padding:6px 10px}
 .race-hud strong{font-size:17px;font-variant-numeric:tabular-nums}
 #race-canvas{display:block;width:100%;height:auto;border-radius:6px;border:1px solid #6b7480;touch-action:none;
   box-shadow:inset 0 1px 3px rgba(0,0,0,.3);background:#3d8a3a}
 .race-pad{display:flex;justify-content:space-between;gap:10px;margin-top:10px;user-select:none;-webkit-user-select:none}
 .race-pad div{display:flex;gap:8px}
-.race-pad .gel{min-width:64px;min-height:46px;font-size:16px;touch-action:none}
+.race-pad .gel{min-width:58px;min-height:46px;font-size:16px;touch-action:none}
 .race-pad .gel.held{filter:brightness(.85)}
 .race-help{font-size:12px;color:var(--muted);margin:10px 0 0}
 .linkish{all:unset;color:#1450b8;text-decoration:underline;cursor:pointer}
@@ -289,3 +296,8 @@ button.gel{font:inherit;cursor:pointer}
 .term-line{display:flex;gap:8px;align-items:baseline}
 .term-prompt{color:#5be35b;white-space:nowrap}
 #term-in{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font:inherit;caret-color:#5be35b;padding:0}
+@media (max-width:520px){
+  .race-hud{grid-template-columns:repeat(2,1fr)}
+  .race-pad .gel{min-width:46px;min-height:44px;font-size:13px;padding-left:8px;padding-right:8px}
+  .race-pad div{gap:5px}
+}

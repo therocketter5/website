@@ -7,7 +7,7 @@
 <meta name="description" content="Ramiro Cavazos, business analytics student at UTSA (Class of 2027) in San Antonio. Civic tech, healthcare data and student leadership. Open to Summer 2027 internships.">
 <meta name="claude:search" content="A personal portfolio website for a business analytics student, designed in the style of the early-2000s Aqua desktop look. It has a menu bar, a glossy window with traffic-light buttons, pinstripe panels, blue gel buttons, a Dock of links and project pages that open as their own windows. Also called a résumé site or personal homepage.">
 <meta name="theme-color" content="#1e5fc7">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -321,13 +321,20 @@
     <div class="stat"><span>Lap</span><strong id="race-lap">0:00.000</strong></div>
     <div class="stat"><span>Last</span><strong id="race-last">–</strong></div>
     <div class="stat"><span>Best</span><strong id="race-best">–</strong></div>
+    <div class="stat"><span>km/h</span><strong id="race-speed">0</strong></div>
    </div>
-   <canvas id="race-canvas" width="640" height="400" aria-label="Race track. Drive laps with the arrow keys or the buttons below."></canvas>
+   <div class="race-sectors">
+    <div><span>S1</span><b id="race-s1" class="sector">–</b></div>
+    <div><span>S2</span><b id="race-s2" class="sector">–</b></div>
+    <div><span>S3</span><b id="race-s3" class="sector">–</b></div>
+    <div id="race-drs" class="drs">DRS</div>
+   </div>
+   <canvas id="race-canvas" width="640" height="400" aria-label="Ramiro Raceway. Wait for the five red lights to go out, then drive laps with the arrow keys or the buttons below."></canvas>
    <div class="race-pad">
     <div><button class="gel" data-key="left" aria-label="Steer left">◀</button><button class="gel" data-key="right" aria-label="Steer right">▶</button></div>
-    <div><button class="gel" data-key="down" aria-label="Brake">Brake</button><button class="gel blue" data-key="up" aria-label="Gas">Gas</button></div>
+    <div><button class="gel" data-key="drs" aria-label="Open DRS">DRS</button><button class="gel" data-key="down" aria-label="Brake">Brake</button><button class="gel blue" data-key="up" aria-label="Throttle">Throttle</button></div>
    </div>
-   <p class="race-help">Arrow keys or WASD to drive, or use the buttons. Cross the checkered line to start the clock. Best lap is saved in this browser. <button class="linkish" id="race-reset" type="button">Reset best</button></p>
+   <p class="race-help">Wait for the five red lights to go out. Arrow keys or WASD to drive, Space to open DRS in the zone on the back straight, R to restart. Sector times show purple for your best ever, green for your best today and yellow for slower. <button class="linkish" id="race-restart" type="button">Restart</button> · <button class="linkish" id="race-reset" type="button">Reset best</button></p>
   </div>
  </section>
 </div>
@@ -342,6 +349,6 @@
  </section>
 </div>
 
-<script src="script.js?v=3"></script>
+<script src="script.js?v=4"></script>
 </body>
 </html>

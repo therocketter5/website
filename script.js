@@ -230,106 +230,272 @@
   var race = (function () {
     var cv = document.getElementById('race-canvas');
     if (!cv) return { start: function () {}, stop: function () {} };
-    var g = cv.getContext('2d'), W = 640, H = 400, CX = 320, CY = 200;
-    var OUT = { bx: 300, by: 185, r: 120 }, IN = { bx: 185, by: 70, r: 70 };
-    var START_X = 320, BEST = 'aqua-best-lap';
-    var keys = { up: false, down: false, left: false, right: false };
-    var car, raf = 0, prev = 0, lapStart = 0, timing = false, checkpoint = false, last = null;
-    var best = parseFloat(store.get(BEST)) || null;
-    var elLap = document.getElementById('race-lap'), elLast = document.getElementById('race-last'), elBest = document.getElementById('race-best');
-
-    function sdBox(x, y, b) { // signed distance to a rounded rectangle centred on the track
-      var qx = Math.abs(x - CX) - b.bx + b.r, qy = Math.abs(y - CY) - b.by + b.r;
-      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - b.r;
+    var g = cv.getContext('2d'), W = 640, H = 400;
+    var BEST = 'aqua-best-lap', BEST_S = 'aqua-best-sectors';
+    /*SIM-START*/
+    // Ramiro Raceway: an original Texas circuit with a nod to the Austin track's shape:
+    // a climb to a tight Turn 1, quick esses, a hairpin, a long back straight and a stadium section.
+    var CP = [[90,330],[90,210],[92,95],[104,46],[132,40],[150,72],[160,110],[198,124],[238,102],[278,124],[318,100],[358,118],[400,94],[452,70],[520,58],[582,72],[608,108],[590,142],[540,154],[420,168],[270,186],[232,206],[236,252],[272,272],[296,312],[344,330],[396,298],[440,286],[478,312],[478,352],[440,374],[330,376],[210,368],[150,374],[106,362]];
+    var HALF = 13, RUNOFF = 24, STEP = 2;
+    function buildTrack(cp) {
+      var pts = [], n = cp.length, i, t;
+      for (i = 0; i < n; i++) {
+        var p0 = cp[(i - 1 + n) % n], p1 = cp[i], p2 = cp[(i + 1) % n], p3 = cp[(i + 2) % n];
+        for (t = 0; t < 1; t += 0.02) {
+          var t2 = t * t, t3 = t2 * t, q = [];
+          for (var k = 0; k < 2; k++) q.push(0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t3));
+          pts.push(q);
+        }
+      }
+      var out = [pts[0]], acc = 0;
+      for (i = 1; i <= pts.length; i++) {
+        var a = pts[i - 1], b = pts[i % pts.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        while (acc + d >= STEP) { var f = (STEP - acc) / d; a = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; out.push(a); d = Math.hypot(b[0] - a[0], b[1] - a[1]); acc = 0; }
+        acc += d;
+      }
+      return out;
     }
-    function onTrack(x, y) { return sdBox(x, y, OUT) <= 0 && sdBox(x, y, IN) >= 0; }
+    var T = buildTrack(CP), N = T.length;
+    function nearest(x, y, from, span) {
+      var best = 0, bd = Infinity, i, j, d;
+      if (from == null) { for (i = 0; i < N; i++) { d = (T[i][0] - x) * (T[i][0] - x) + (T[i][1] - y) * (T[i][1] - y); if (d < bd) { bd = d; best = i; } } }
+      else { for (j = -span; j <= span; j++) { i = (from + j + N) % N; d = (T[i][0] - x) * (T[i][0] - x) + (T[i][1] - y) * (T[i][1] - y); if (d < bd) { bd = d; best = i; } } }
+      return { i: best, d: Math.sqrt(bd) };
+    }
+    (function () { var s = nearest(90, 262).i; T = T.slice(s).concat(T.slice(0, s)); })(); // finish line on the main straight
+    function idxAt(x, y) { return nearest(x, y).i; }
+    var S1 = idxAt(452, 72), S2 = idxAt(300, 316), DRS_A = idxAt(560, 150), DRS_B = idxAt(300, 183);
+    var curve = T.map(function (p, i) { // corner radius at each sample, for kerbs
+      var a = T[(i - 6 + N) % N], c = T[(i + 6) % N];
+      var ab = Math.hypot(p[0] - a[0], p[1] - a[1]), bc = Math.hypot(c[0] - p[0], c[1] - p[1]), ac = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      var cr = Math.abs((p[0] - a[0]) * (c[1] - a[1]) - (p[1] - a[1]) * (c[0] - a[0]));
+      return ab * bc * ac / (2 * cr + 1e-9);
+    });
+    function heading(i) { var a = T[(i - 2 + N) % N], b = T[(i + 2) % N]; return Math.atan2(b[1] - a[1], b[0] - a[0]); }
+    function newCar() { var i = N - 22; return { x: T[i][0], y: T[i][1], a: heading(i), v: 0, idx: i, surf: 'track', drs: false }; }
+    // One physics step. keys: {up, down, left, right}. Returns events for timing.
+    function simStep(car, keys, dt, drsWanted) {
+      var near = nearest(car.x, car.y, car.idx, 30);
+      if (near.d > 50) near = nearest(car.x, car.y);
+      var prevIdx = car.idx; car.idx = near.i;
+      car.surf = near.d <= HALF ? 'track' : near.d <= RUNOFF ? 'runoff' : 'grass';
+      var inZone = car.idx >= DRS_A && car.idx <= DRS_B && car.surf === 'track';
+      if (!inZone || keys.down) car.drs = false; else if (drsWanted) car.drs = true;
+      car.drsReady = inZone;
+      var top = car.surf === 'track' ? (car.drs ? 336 : 300) : car.surf === 'runoff' ? 150 : 70;
+      if (keys.up) car.v += (car.v < 120 ? 300 : 210) * dt;
+      if (keys.down) car.v -= (car.v > 0 ? 560 : 120) * dt;
+      car.v -= car.v * (car.surf === 'track' ? 0.25 : car.surf === 'runoff' ? 1.6 : 3.6) * dt;
+      if (car.v > top) car.v = Math.max(top, car.v - 500 * dt);
+      car.v = Math.max(-60, car.v);
+      var turn = (keys.left ? -1 : 0) + (keys.right ? 1 : 0);
+      var av = Math.abs(car.v), grip = Math.min(1, av / 55) * (1 - 0.5 * Math.min(1, av / 300));
+      car.a += turn * 3.1 * grip * dt * (car.v < 0 ? -1 : 1);
+      car.x = Math.max(4, Math.min(W - 4, car.x + Math.cos(car.a) * car.v * dt));
+      car.y = Math.max(4, Math.min(H - 4, car.y + Math.sin(car.a) * car.v * dt));
+      var fwd = (car.idx - prevIdx + N) % N, ev = null;
+      if (fwd > 0 && fwd < N / 2) { // moved forward
+        if (prevIdx < S1 && car.idx >= S1) ev = 's1';
+        else if (prevIdx < S2 && car.idx >= S2) ev = 's2';
+        else if (prevIdx > N - 60 && car.idx < 60) ev = 'line';
+      }
+      return ev;
+    }
+    /*SIM-END*/
+
+    var keys = { up: false, down: false, left: false, right: false }, drsWanted = false;
+    var car, raf = 0, prev = 0, phase = 'idle', phaseT = 0, outAt = 0, lights = 0;
+    var lapStart = 0, secStart = 0, secs = [], passed = { s1: false, s2: false }, lapClean = true;
+    var best = parseFloat(store.get(BEST)) || null, bestS = [null, null, null], sessS = [null, null, null], sessBest = null;
+    try { var bs = JSON.parse(store.get(BEST_S) || 'null'); if (bs && bs.length === 3) bestS = bs; } catch (e) {}
+    var flash = null, simT = 0;
+    var el = function (id) { return document.getElementById(id); };
+    var elLap = el('race-lap'), elLast = el('race-last'), elBest = el('race-best'), elSpd = el('race-speed'), elDrs = el('race-drs');
+    var elS = [el('race-s1'), el('race-s2'), el('race-s3')];
+
     function fmt(t) {
       if (t == null) return '–';
       var m = Math.floor(t / 60), s = t - m * 60;
       return m + ':' + (s < 10 ? '0' : '') + s.toFixed(3);
     }
+    function setSector(k, t, cls) { elS[k].textContent = t == null ? '–' : t.toFixed(3); elS[k].className = 'sector' + (cls ? ' ' + cls : ''); }
+    function grade(k, t) {
+      var cls = 'yellow';
+      if (bestS[k] == null || t < bestS[k]) { cls = 'purple'; bestS[k] = t; store.set(BEST_S, JSON.stringify(bestS)); }
+      else if (sessS[k] == null || t < sessS[k]) cls = 'green';
+      if (sessS[k] == null || t < sessS[k]) sessS[k] = t;
+      return cls;
+    }
     function reset() {
-      car = { x: 285, y: 327, a: 0, v: 0 };
-      timing = false; checkpoint = false; elLap.textContent = fmt(0);
+      car = newCar(); phase = 'lights'; phaseT = 0; lights = 0; outAt = 3.5 + 0.3 + Math.random() * 1.2;
+      secs = []; passed = { s1: false, s2: false }; flash = null; drsWanted = false;
+      elLap.textContent = fmt(0); for (var k = 0; k < 3; k++) setSector(k, null);
     }
-    function rr(b) {
-      var x = CX - b.bx, y = CY - b.by, w = b.bx * 2, h = b.by * 2, r = b.r;
-      g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
-      g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+
+    // ---------- drawing ----------
+    function path(from, to) {
+      g.beginPath();
+      for (var i = from; i <= to; i++) { var p = T[(i + N) % N]; if (i === from) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]); }
     }
-    function draw() {
+    function loop() { path(0, N); g.closePath(); }
+    var bg = document.createElement('canvas'); bg.width = W; bg.height = H;
+    (function paintTrack() {
+      var g0 = g; g = bg.getContext('2d');
       for (var i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#3f8f3b' : '#469a41'; g.fillRect(i * 40, 0, 40, H); }
-      rr(OUT); g.fillStyle = '#5d6168'; g.fill();
-      g.lineWidth = 6; g.setLineDash([14, 14]); g.strokeStyle = '#d93a32'; g.stroke();
-      g.lineDashOffset = 14; g.strokeStyle = '#fff'; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
-      rr(IN); g.fillStyle = '#469a41'; g.fill();
-      g.lineWidth = 6; g.setLineDash([14, 14]); g.strokeStyle = '#d93a32'; g.stroke();
-      g.lineDashOffset = 14; g.strokeStyle = '#fff'; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
-      g.fillStyle = 'rgba(255,255,255,.85)'; g.font = 'bold 22px "Lucida Grande",Helvetica,Arial,sans-serif';
-      g.textAlign = 'center'; g.fillText('RAMIRO RACEWAY', CX, CY + 8);
-      var y0 = CY + IN.by, y1 = CY + OUT.by, sq = 6;
-      for (var yy = y0, row = 0; yy < y1; yy += sq, row++)
-        for (var c = 0; c < 2; c++) { g.fillStyle = (row + c) % 2 ? '#111' : '#fff'; g.fillRect(START_X - sq + c * sq, yy, sq, Math.min(sq, y1 - yy)); }
-      g.save(); g.translate(car.x, car.y); g.rotate(car.a);
-      g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(-11, -5, 24, 14);
-      var grad = g.createLinearGradient(0, -7, 0, 7);
+      g.lineJoin = g.lineCap = 'round';
+      // striped asphalt run-off in Aqua blue and red
+      loop(); g.lineWidth = RUNOFF * 2; g.strokeStyle = '#2f6fd6'; g.stroke();
+      g.setLineDash([10, 10]); g.strokeStyle = '#c8433b'; g.lineWidth = RUNOFF * 2 - 10; g.stroke(); g.setLineDash([]);
+      loop(); g.lineWidth = RUNOFF * 2 - 18; g.strokeStyle = '#2f6fd6'; g.stroke();
+      loop(); g.lineWidth = HALF * 2 + 3; g.strokeStyle = '#f4f4f4'; g.stroke();
+      // red and white kerbs on corners
+      g.lineCap = 'butt';
+      for (var s = 0; s < N; s++) {
+        if (curve[s] > 48) continue;
+        var e = s; while (e + 1 < N && curve[e + 1] <= 48) e++;
+        path(s - 4, e + 4); g.lineWidth = HALF * 2 + 7; g.setLineDash([5, 5]); g.strokeStyle = '#d8322b'; g.stroke();
+        g.lineDashOffset = 5; g.strokeStyle = '#fff'; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
+        s = e;
+      }
+      g.lineCap = 'round';
+      loop(); g.lineWidth = HALF * 2; g.strokeStyle = '#50555c'; g.stroke();
+      loop(); g.lineWidth = 1; g.setLineDash([2, 10]); g.strokeStyle = 'rgba(255,255,255,.12)'; g.stroke(); g.setLineDash([]);
+      // finish line and grid boxes
+      function across(i, w, col, off) {
+        var p = T[(i + N) % N], a = heading(i) + Math.PI / 2, o = off || 0;
+        return { x: p[0] + Math.cos(a) * o, y: p[1] + Math.sin(a) * o, a: a, w: w, col: col };
+      }
+      var f = across(0, HALF), sq = 3.25;
+      g.save(); g.translate(f.x, f.y); g.rotate(f.a);
+      for (var r = 0; r < 8; r++) for (var c = 0; c < 2; c++) { g.fillStyle = (r + c) % 2 ? '#111' : '#fff'; g.fillRect(-HALF + r * sq, -sq + c * sq, sq, sq); }
+      g.restore();
+      [[N - 22, -5], [N - 34, 5]].forEach(function (b) {
+        var q = T[b[0]], a = heading(b[0]), n = a + Math.PI / 2;
+        g.save(); g.translate(q[0] + Math.cos(n) * b[1], q[1] + Math.sin(n) * b[1]); g.rotate(a);
+        g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(14, -5); g.lineTo(14, 5); g.moveTo(14, -5); g.lineTo(8, -5); g.moveTo(14, 5); g.lineTo(8, 5); g.stroke();
+        g.restore();
+      });
+      // DRS zone lines and labels
+      [DRS_A, S1, S2].forEach(function (i, n) {
+        var p = T[i], a = heading(i) + Math.PI / 2;
+        g.strokeStyle = n === 0 ? '#fff' : 'rgba(255,255,255,.35)'; g.lineWidth = n === 0 ? 2 : 1;
+        g.beginPath(); g.moveTo(p[0] - Math.cos(a) * HALF, p[1] - Math.sin(a) * HALF); g.lineTo(p[0] + Math.cos(a) * HALF, p[1] + Math.sin(a) * HALF); g.stroke();
+      });
+      g.font = 'bold 10px "Lucida Grande",Helvetica,Arial,sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff';
+      var dz = T[DRS_A]; g.fillText('DRS', dz[0] - 6, dz[1] + 30);
+      [['1', 104, 18], ['11', 625, 110], ['12', 212, 196], ['20', 76, 388]].forEach(function (l) {
+        g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(l[1], l[2], 8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillText(l[0], l[1], l[2] + 3.5);
+      });
+      // grandstands by the stadium section and the start
+      g.fillStyle = 'rgba(255,255,255,.5)';
+      for (var k = 0; k < 4; k++) { g.fillRect(338, 236 + k * 5, 70, 3); g.fillRect(40, 220 + k * 22, 3 , 18); }
+      g.fillStyle = 'rgba(255,255,255,.9)'; g.font = 'bold 16px "Lucida Grande",Helvetica,Arial,sans-serif';
+      g.fillText('RAMIRO RACEWAY', 160, 278); g.font = '11px "Lucida Grande",Helvetica,Arial,sans-serif'; g.fillText('Texas Grand Prix Circuit', 160, 294);
+      g = g0;
+    })();
+
+    function drawCar(c) {
+      g.save(); g.translate(c.x, c.y); g.rotate(c.a);
+      g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(-12, -6, 26, 13);
+      g.fillStyle = '#111';
+      g.fillRect(-11, -8, 6, 3.4); g.fillRect(-11, 4.6, 6, 3.4); // rear tyres
+      g.fillRect(4, -7.4, 5, 3); g.fillRect(4, 4.4, 5, 3);       // front tyres
+      var grad = g.createLinearGradient(0, -5, 0, 5);
       grad.addColorStop(0, '#9fd6ff'); grad.addColorStop(.5, '#2f86e8'); grad.addColorStop(1, '#1450b8');
-      g.fillStyle = grad; g.beginPath(); g.moveTo(-12, -7); g.lineTo(9, -7); g.lineTo(13, 0); g.lineTo(9, 7); g.lineTo(-12, 7); g.closePath(); g.fill();
-      g.fillStyle = '#0d1b2e'; g.fillRect(-2, -5, 6, 10);
-      g.fillStyle = '#111'; [[-9, -9], [5, -9], [-9, 7], [5, 7]].forEach(function (w) { g.fillRect(w[0], w[1], 6, 2); });
+      g.fillStyle = grad; g.beginPath();
+      g.moveTo(-10, -2.5); g.lineTo(-6, -4.6); g.lineTo(1, -4.4); g.lineTo(4, -1.6); g.lineTo(13, -0.9); g.lineTo(13, 0.9); g.lineTo(4, 1.6); g.lineTo(1, 4.4); g.lineTo(-6, 4.6); g.lineTo(-10, 2.5);
+      g.closePath(); g.fill();
+      g.fillStyle = '#fff'; g.fillRect(4, -0.5, 9, 1);           // nose stripe
+      g.fillStyle = '#1d2b3a'; g.fillRect(12.5, -6, 2, 12);      // front wing
+      g.fillRect(-13, -5.5, 2.4, 11);                            // rear wing
+      g.fillStyle = '#0d1b2e'; g.beginPath(); g.ellipse(-1, 0, 2.6, 1.9, 0, 0, 7); g.fill(); // cockpit
+      g.strokeStyle = '#c9d3dd'; g.lineWidth = 0.9; g.beginPath(); g.arc(-1, 0, 2.8, -1.3, 1.3); g.stroke(); // halo
+      if (c.drs) { g.fillStyle = '#4ce06b'; g.fillRect(-13.5, -5.5, 1, 11); }
       g.restore();
     }
-    function step(dt) {
-      var on = onTrack(car.x, car.y), max = on ? 260 : 90;
-      if (keys.up) car.v += 230 * dt;
-      if (keys.down) car.v -= (car.v > 0 ? 380 : 120) * dt;
-      car.v -= car.v * (on ? 0.6 : 3.2) * dt;
-      car.v = Math.max(-70, Math.min(max, car.v));
-      var turn = (keys.left ? -1 : 0) + (keys.right ? 1 : 0);
-      car.a += turn * 2.9 * dt * Math.max(-1, Math.min(1, car.v / 120));
-      var ox = car.x;
-      car.x = Math.max(6, Math.min(W - 6, car.x + Math.cos(car.a) * car.v * dt));
-      car.y = Math.max(6, Math.min(H - 6, car.y + Math.sin(car.a) * car.v * dt));
-      if (car.y < CY - IN.by) checkpoint = true;
-      var crossed = ox < START_X && car.x >= START_X && car.y > CY + IN.by && car.y < CY + OUT.by;
-      if (crossed) {
-        var now = performance.now();
-        if (timing && checkpoint) {
-          last = (now - lapStart) / 1000; elLast.textContent = fmt(last);
-          if (best == null || last < best) { best = last; store.set(BEST, String(best)); elBest.textContent = fmt(best) + ' ★'; }
-        }
-        timing = true; checkpoint = false; lapStart = now;
+    function drawLights() {
+      var x0 = 250, y0 = 8;
+      g.fillStyle = 'rgba(15,18,24,.9)'; g.fillRect(x0, y0, 140, 32);
+      for (var k = 0; k < 5; k++) {
+        g.beginPath(); g.arc(x0 + 18 + k * 26, y0 + 16, 9, 0, 7);
+        g.fillStyle = k < lights ? '#ff2a1f' : '#3a1513'; g.fill();
+        if (k < lights) { g.fillStyle = 'rgba(255,120,110,.6)'; g.beginPath(); g.arc(x0 + 15 + k * 26, y0 + 13, 3, 0, 7); g.fill(); }
       }
-      if (timing) elLap.textContent = fmt((performance.now() - lapStart) / 1000);
+    }
+    function draw() {
+      g.drawImage(bg, 0, 0);
+      drawCar(car);
+      if (phase === 'lights') drawLights();
+      if (flash && simT < flash.until) {
+        g.font = 'bold 26px "Lucida Grande",Helvetica,Arial,sans-serif'; g.textAlign = 'center';
+        var w = g.measureText(flash.text).width + 30;
+        g.fillStyle = 'rgba(15,18,24,.78)'; g.fillRect(320 - w / 2, 204, w, 40);
+        g.fillStyle = flash.col; g.fillText(flash.text, 320, 234);
+      }
+    }
+
+    // ---------- loop and timing ----------
+    function tick(dt) {
+      simT += dt;
+      if (phase === 'lights') {
+        phaseT += dt; lights = Math.min(5, Math.floor(phaseT / 0.7));
+        if (phaseT >= outAt) { phase = 'race'; lights = 0; lapStart = secStart = simT; lapClean = true; flash = { text: 'GO!', col: '#4ce06b', until: simT + 0.9 }; }
+        elSpd.textContent = '0';
+        return;
+      }
+      var ev = simStep(car, keys, dt, drsWanted);
+      if (car.surf === 'grass') lapClean = false;
+      if (ev === 's1' && !passed.s1) { passed.s1 = true; var t1 = simT - secStart; secStart = simT; setSector(0, t1, grade(0, t1)); secs[0] = t1; }
+      else if (ev === 's2' && passed.s1 && !passed.s2) { passed.s2 = true; var t2 = simT - secStart; secStart = simT; setSector(1, t2, grade(1, t2)); secs[1] = t2; }
+      else if (ev === 'line' && passed.s1 && passed.s2) {
+        var t3 = simT - secStart, lap = simT - lapStart;
+        setSector(2, t3, grade(2, t3));
+        elLast.textContent = fmt(lap);
+        var col = '#ffd23c';
+        if (best == null || lap < best) { best = lap; store.set(BEST, String(best)); elBest.textContent = fmt(best); col = '#b85cff'; }
+        else if (sessBest == null || lap < sessBest) col = '#4ce06b';
+        if (sessBest == null || lap < sessBest) sessBest = lap;
+        flash = { text: fmt(lap), col: col, until: simT + 2 };
+        lapStart = secStart = simT; passed = { s1: false, s2: false };
+        setTimeout(function () { if (phase === 'race') for (var k = 0; k < 3; k++) setSector(k, null); }, 2000);
+      }
+      elLap.textContent = fmt(simT - lapStart);
+      elSpd.textContent = String(Math.round(Math.abs(car.v)));
+      elDrs.className = 'drs' + (car.drs ? ' open' : car.drsReady ? ' ready' : '');
     }
     function frame(t) {
       var dt = Math.min(0.05, (t - prev) / 1000 || 0); prev = t;
-      step(dt); draw(); raf = requestAnimationFrame(frame);
+      tick(dt); draw(); raf = requestAnimationFrame(frame);
     }
     var map = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
     function onKey(e) {
       if (!raf) return;
-      var k = map[(e.key || '').toLowerCase()];
+      var key = (e.key || '').toLowerCase();
+      if (key === ' ' || key === 'e') { e.preventDefault(); drsWanted = e.type === 'keydown'; return; }
+      if (key === 'r' && e.type === 'keydown') { reset(); return; }
+      var k = map[key];
       if (!k) return;
       e.preventDefault(); keys[k] = e.type === 'keydown';
     }
     document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKey);
     document.querySelectorAll('.race-pad [data-key]').forEach(function (b) {
       var k = b.getAttribute('data-key');
-      function down(e) { e.preventDefault(); keys[k] = true; b.classList.add('held'); if (b.setPointerCapture) b.setPointerCapture(e.pointerId); }
-      function up() { keys[k] = false; b.classList.remove('held'); }
+      function set(v) { if (k === 'drs') drsWanted = v; else keys[k] = v; }
+      function down(e) { e.preventDefault(); set(true); b.classList.add('held'); if (b.setPointerCapture) b.setPointerCapture(e.pointerId); }
+      function up() { set(false); b.classList.remove('held'); }
       b.addEventListener('pointerdown', down);
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { b.addEventListener(ev, up); });
       b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     });
-    document.getElementById('race-reset').addEventListener('click', function () {
-      best = null; store.del(BEST); elBest.textContent = fmt(null);
+    el('race-reset').addEventListener('click', function () {
+      best = null; bestS = [null, null, null]; store.del(BEST); store.del(BEST_S); elBest.textContent = fmt(null);
     });
+    el('race-restart').addEventListener('click', function () { reset(); });
     elBest.textContent = fmt(best);
     reset(); draw();
     return {
       start: function () { reset(); prev = performance.now(); if (!raf) raf = requestAnimationFrame(frame); },
-      stop: function () { cancelAnimationFrame(raf); raf = 0; for (var k in keys) keys[k] = false; }
+      stop: function () { cancelAnimationFrame(raf); raf = 0; for (var k in keys) keys[k] = false; drsWanted = false; }
     };
   })();
 
