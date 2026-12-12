@@ -278,6 +278,10 @@
   <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="13" fill="url(#gGreen)" stroke="#105f2c"/><rect x="15" y="34" width="8" height="15" rx="1.5" fill="#fff"/><rect x="28" y="24" width="8" height="25" rx="1.5" fill="#fff"/><rect x="41" y="15" width="8" height="34" rx="1.5" fill="#fff"/><use href="#gloss"/></svg></a>
  <a href="https://github.com/therocketter5"><span>GitHub</span>
   <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="13" fill="url(#gGraphite)" stroke="#1b1f23"/><path d="M25 22l-10 10 10 10M39 22l10 10-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><use href="#gloss"/></svg></a>
+ <a href="#" class="secret" data-app="race" hidden><span>Lap Timer</span>
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="13" fill="url(#gOrange)" stroke="#9a4208"/><circle cx="32" cy="36" r="16" fill="#fff"/><rect x="28" y="13" width="8" height="6" rx="1.5" fill="#fff"/><path d="M32 36V25" stroke="#c2550a" stroke-width="3.5" stroke-linecap="round"/><path d="M32 36l7 5" stroke="#c2550a" stroke-width="2.5" stroke-linecap="round"/><circle cx="32" cy="36" r="2.5" fill="#c2550a"/><use href="#gloss"/></svg></a>
+ <a href="#" class="secret" data-app="term" hidden><span>Terminal</span>
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="10" fill="#1b1f23" stroke="#000"/><rect x="4" y="4" width="56" height="11" rx="10" fill="url(#gPaper)"/><path d="M14 28l9 7-9 7" fill="none" stroke="#5be35b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 44h14" stroke="#5be35b" stroke-width="3.5" stroke-linecap="round"/><use href="#gloss"/></svg></a>
 </nav>
 
 <!-- Easter eggs: the spinning wait cursor and its alert -->
@@ -306,6 +310,36 @@
    </div>
   </div>
  </div>
+</div>
+
+<!-- Secret apps, unlocked by the Konami code -->
+<div class="shade app-shade" id="app-race" hidden>
+ <section class="window race" role="dialog" aria-modal="true" aria-labelledby="race-t">
+  <div class="titlebar"><div class="lights"><button class="light r" aria-label="Close" data-app-close></button><span class="light y"></span><span class="light g"></span></div><span id="race-t">Lap Timer</span></div>
+  <div class="content race-body">
+   <div class="race-hud" aria-live="polite">
+    <div class="stat"><span>Lap</span><strong id="race-lap">0:00.000</strong></div>
+    <div class="stat"><span>Last</span><strong id="race-last">–</strong></div>
+    <div class="stat"><span>Best</span><strong id="race-best">–</strong></div>
+   </div>
+   <canvas id="race-canvas" width="640" height="400" aria-label="Race track. Drive laps with the arrow keys or the buttons below."></canvas>
+   <div class="race-pad">
+    <div><button class="gel" data-key="left" aria-label="Steer left">◀</button><button class="gel" data-key="right" aria-label="Steer right">▶</button></div>
+    <div><button class="gel" data-key="down" aria-label="Brake">Brake</button><button class="gel blue" data-key="up" aria-label="Gas">Gas</button></div>
+   </div>
+   <p class="race-help">Arrow keys or WASD to drive, or use the buttons. Cross the checkered line to start the clock. Best lap is saved in this browser. <button class="linkish" id="race-reset" type="button">Reset best</button></p>
+  </div>
+ </section>
+</div>
+
+<div class="shade app-shade" id="app-term" hidden>
+ <section class="window term" role="dialog" aria-modal="true" aria-labelledby="term-t">
+  <div class="titlebar"><div class="lights"><button class="light r" aria-label="Close" data-app-close></button><span class="light y"></span><span class="light g"></span></div><span id="term-t">Terminal — ramiro@aqua: ~ — bash</span></div>
+  <div class="term-screen" id="term-screen">
+   <div id="term-out" aria-live="polite"></div>
+   <form id="term-form" class="term-line" autocomplete="off"><label for="term-in" class="term-prompt">ramiro@aqua:~$</label><input id="term-in" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="send"></form>
+  </div>
+ </section>
 </div>
 
 <script src="script.js"></script>

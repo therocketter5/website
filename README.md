@@ -32,6 +32,9 @@ It's plain HTML, CSS and JavaScript, with no build step and no dependencies.
 ## Easter eggs
 
 - **Konami code:** type up, up, down, down, left, right, left, right, B, A. A short startup chord plays (made live with the Web Audio API) and the Dock icons spin. On a phone, swipe up, up, down, down, left, right, left, right, then tap twice.
+- **Secret apps:** the Konami code also adds two icons to the Dock, and they stay unlocked in that browser (saved in localStorage):
+  - **Lap Timer**, a top-down racing game on "Ramiro Raceway". Drive with the arrow keys or WASD, or the on-screen Gas, Brake and steering buttons on a phone. The best lap is saved in the browser.
+  - **Terminal**, which answers `help`, `whoami`, `about`, `resume`, `projects`, `experience`, `leadership`, `skills`, `education`, `contact`, `open via|apig|vibra`, `clear` and `exit`.
 - **Spinning beach ball:** click the water drop in the menu bar 7 times quickly. A rainbow wait cursor spins, then an alert says "Ramiro is thinking…". Press OK, Enter or Escape to close it.
 
 No Apple logos or other trademarked artwork are used. Motion turns off for people who have reduced motion set on their device.
